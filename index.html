@@ -258,7 +258,7 @@ const DEF=[
 ['Journal of Human Kinetics','1640-5544','Q2','fuerza rend biomec'],['Sports Biomechanics','1476-3141','Q2','biomec'],['Research Quarterly for Exercise and Sport','0270-1367','Q2','salud psico biomec'],
 ['International Journal of Sport Nutrition and Exercise Metabolism','1526-484X','Q2','nutri fisio'],['Journal of Athletic Training','1062-6050','Q2','med'],
 ['Applied Physiology, Nutrition, and Metabolism','1715-5312','Q2','fisio nutri'],['Clinical Journal of Sport Medicine','1050-642X','Q2','med'],
-['Orthopaedic Journal of Sports Medicine','2325-9671','Q2','med'],['Sports','2075-4663','Q2','rend fuerza salud'],
+['Sports','2075-4663','Q2','rend fuerza salud'],
 ['BMC Sports Science, Medicine and Rehabilitation','2052-1847','Q2','med salud'],['Journal of Functional Morphology and Kinesiology','2411-5142','Q2','fuerza biomec rend'],
 ['International Journal of Sports Physical Therapy','2159-2896','Q2','med'],['Sports Medicine and Health Science','2666-3376','Q2','salud med'],
 ['Translational Sports Medicine','2573-8488','Q2','med fisio'],['Human Movement Science','0167-9457','Q2','biomec'],
@@ -283,6 +283,7 @@ async function load(){let v=null;try{v=await idbGet()}catch(e){}
   if(!S||!S.journals)S={journals:DEF.map(j=>({...j,r:[...j.r]})),rec:{},done:{},auto:true,updated:null};
   if(S.ver!==2){S.rec={};S.done={};S.ver=2}
   S.apc??={};S.abbr??={};S.removed??=[];
+  const RETIRED=['2325-9671'];S.journals=S.journals.filter(j=>!RETIRED.includes(j.i));for(const p in S.rec)if(RETIRED.includes(S.rec[p].j))delete S.rec[p];
   const have=new Set(S.journals.map(j=>j.i));
   for(const d of DEF){if(!have.has(d.i)&&!S.removed.includes(d.i))S.journals.push({...d,r:[...d.r]})}
   for(const j of S.journals)if(!j.r)j.r=[...(DEF.find(d=>d.i===j.i)?.r||[])];}
