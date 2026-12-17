@@ -1,0 +1,815 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tiempos editoriales Sport Sciences</title>
+<meta name="claude:search" content="Herramienta que consulta PubMed cada mes y estima los tiempos editoriales de revistas de ciencias del deporte: de recepción a versión revisada, a aceptación y a publicación. Muestra medianas e intervalos intercuartílicos por revista, tendencia mensual y exportación a CSV.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300;400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0a2540;--bg2:#0f2f52;--bg3:#163a63;--ink:#ffffff;--mute:#a9bdd6;--sky:#8fd3ff;--pink:#ff5c8a;--line:#2a4d78}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{line-height:1.05;margin:0;font-weight:700}
+.wrap{max-width:1240px;margin:0 auto;padding:0 20px}
+button,select,input{font:inherit;font-size:16px;color:var(--ink);background:var(--bg3);border:1px solid var(--line);border-radius:8px;min-height:44px;padding:8px 14px}
+button{cursor:pointer;font-weight:600}
+button.pri{background:var(--pink);border-color:var(--pink);color:#0a2540}
+button:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:3px solid var(--sky);outline-offset:2px}
+small,.mute{color:var(--mute)}
+pre,.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%}
+th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left;white-space:normal}
+th{font-weight:600;color:var(--mute);font-size:14px;cursor:pointer}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{padding:36px 0 28px;background:var(--bg)}
+header h1{font-weight:300;font-size:clamp(32px,5vw,52px)}
+header h1 b{font-weight:700}
+.bar{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-top:20px}
+#status{flex:1 1 280px}
+#prog{height:6px;background:var(--bg3);border-radius:3px;margin-top:14px;overflow:hidden;display:none}
+#prog i{display:block;height:100%;width:0;background:var(--sky)}
+</style>
+<header>
+  <div class="wrap">
+    <h1><b>Tiempos editoriales</b> en Sport Sciences Q1–Q2</h1>
+    <p class="mute" style="max-width:70ch;margin:10px 0 0">Fechas de recepción, versión revisada, aceptación y publicación online que las revistas depositan en PubMed. Se actualiza por meses de entrada en PubMed.</p>
+    <div class="bar">
+      <div id="status" class="mute">Cargando…</div>
+      <label class="mute" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="auto" style="min-height:auto;width:20px;height:20px"> Actualizar al abrir</label>
+      <button class="pri" id="run">Actualizar</button>
+    </div>
+    <div id="prog"><i></i></div>
+  </div>
+</header>
+
+<style>
+.kpis{background:var(--bg2);padding:28px 0}
+.kgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:24px}
+.k .v{font-size:clamp(36px,5vw,52px);font-weight:300;line-height:1}
+.k .v span{font-size:18px;color:var(--mute);margin-left:4px}
+.k .l{font-weight:600;margin-top:6px}
+.k .s{font-size:14px;color:var(--mute)}
+.k.hi .v{color:var(--sky)}
+.ctrl{display:flex;flex-wrap:wrap;gap:12px;margin-top:24px;align-items:end}
+.ctrl label{display:flex;flex-direction:column;font-size:14px;color:var(--mute);gap:4px}
+</style>
+<section class="kpis">
+  <div class="wrap">
+    <div class="kgrid" id="kpis"></div>
+    <div class="ctrl">
+      <label>Periodo<select id="win"><option value="3">3 meses</option><option value="6">6 meses</option><option value="12" selected>12 meses</option><option value="24">24 meses</option><option value="999">Todo</option></select></label>
+      <label>Rama<select id="rf"><option value="all">Todas</option></select></label>
+      <label>Cuartil<select id="qf"><option value="all">Q1 y Q2</option><option value="Q1">Solo Q1</option><option value="Q2">Solo Q2</option></select></label>
+      <label>Acceso<select id="oaf"><option value="oa" selected>Solo open access</option><option value="all">Todos los artículos</option></select></label>
+      <label>Tipo<select id="tf"><option value="all">Originales y revisiones</option><option value="orig">Solo originales</option><option value="rev">Solo revisiones</option></select></label>
+      <label>Intervalo<select id="met"><option value="ra">Recepción → aceptación</option><option value="rr">Recepción → versión revisada</option><option value="ap">Aceptación → publicación</option><option value="rp">Tiempo total (recepción → publicación)</option></select></label>
+    </div>
+  </div>
+</section>
+
+<style>
+.sec{padding:36px 0}
+.sec h2{font-size:clamp(24px,3vw,32px);margin-bottom:6px}
+#rank .row{display:grid;grid-template-columns:minmax(0,15em) minmax(0,1fr) 5.5em;gap:12px;align-items:center;padding:5px 0;border-bottom:1px solid var(--line)}
+#rank .nm{font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#rank .nm em{font-style:normal;color:var(--mute);font-size:12px;margin-left:4px}
+#rank .trk{position:relative;height:22px}
+#rank .iqr{position:absolute;top:6px;height:10px;background:var(--sky);opacity:.45;border-radius:5px}
+#rank .p90{position:absolute;top:10px;height:2px;background:var(--sky);opacity:.35}
+#rank .med{position:absolute;top:2px;width:4px;height:18px;margin-left:-2px;background:var(--pink);border-radius:2px}
+#rank .num{text-align:right;font-weight:600;font-size:14px}
+#rank .num small{display:block;font-weight:400;font-size:12px}
+.axis{display:grid;grid-template-columns:minmax(0,15em) minmax(0,1fr) 5.5em;gap:12px;font-size:12px;color:var(--mute)}
+.axis div{display:flex;justify-content:space-between}
+@media(max-width:600px){#rank .row,.axis{grid-template-columns:minmax(0,8em) minmax(0,1fr) 4.5em}}
+.legend{font-size:13px;color:var(--mute);margin:4px 0 14px}
+.legend b{display:inline-block;width:14px;height:10px;border-radius:3px;vertical-align:middle;margin:0 4px 0 10px}
+</style>
+<section class="sec">
+  <div class="wrap">
+    <h2 id="rankT">Recepción → aceptación por revista</h2>
+    <p class="legend">Días.<b style="background:var(--pink);width:4px"></b>mediana<b style="background:var(--sky);opacity:.45"></b>P25–P75<b style="background:var(--sky);opacity:.35;height:2px"></b>hasta P90 · solo revistas con n ≥ 5</p>
+    <div id="rank"><p class="mute">Sin datos todavía. Pulsa Actualizar.</p></div>
+    <div class="axis" id="axis"></div>
+  </div>
+</section>
+
+<style>
+.alt{background:var(--bg2)}
+#trend{width:100%;height:260px;display:block}
+</style>
+<section class="sec alt">
+  <div class="wrap">
+    <h2 id="trendT">Evolución mensual</h2>
+    <p class="legend">Mediana mensual agregada de las revistas filtradas, por mes de entrada en PubMed. Meses con n &lt; 10 no se dibujan.</p>
+    <svg id="trend" role="img" aria-label="Evolución mensual de la mediana"></svg>
+  </div>
+</section>
+
+<style>
+#repC{width:100%;height:auto;display:block;background:#fff;border-radius:6px;margin-top:16px}
+#tip{position:fixed;display:none;z-index:9;max-width:340px;background:#fff;color:#14263d;border-radius:8px;padding:10px 12px;font-size:13px;line-height:1.4;box-shadow:0 6px 24px rgba(0,0,0,.35);pointer-events:none}
+#tip .b{font-weight:700;font-size:14px;margin-bottom:2px}#tip .m{color:#5f7389;margin-top:4px;font-size:12px}
+#rank a,#tbl a{color:inherit;text-decoration:none;border-bottom:1px dotted var(--mute)}#rank a:hover,#tbl a:hover{color:var(--sky)}
+.rep .ctrl{margin-top:12px}
+</style>
+<section class="sec rep">
+  <div class="wrap">
+    <h2>Informe por rama</h2>
+    <p class="legend">A4 horizontal a 300 ppp. Usa también el periodo, cuartil, acceso y tipo elegidos arriba.</p>
+    <div class="ctrl">
+      <label>Rama<select id="rRama"><option value="all">Todas las ramas</option></select></label>
+      <label>Ordenar top 5 por<select id="rMet"><option value="rp">Tiempo total (recepción → publicación)</option><option value="ra">Recepción → aceptación</option><option value="ap">Aceptación → publicación</option></select></label>
+      <label style="flex-direction:row;align-items:center;gap:8px;min-height:44px"><input type="checkbox" id="rFree" checked style="width:20px;height:20px;min-height:auto"> Incluir apartado «Publicar sin coste»</label>
+      <label style="flex-direction:row;align-items:center;gap:8px;min-height:44px"><input type="checkbox" id="rEx" checked style="width:20px;height:20px;min-height:auto"> Excluir MDPI y Frontiers de los rankings</label>
+      <label>Mínimo de artículos por revista<select id="rMin"><option>5</option><option selected>10</option><option>20</option><option>30</option></select></label>
+    </div>
+    <div class="tools">
+      <button id="rPrev">Ver informe</button>
+      <button class="pri" id="rPng">Descargar PNG</button>
+      <button class="pri" id="rPdf">Descargar PDF</button>
+    </div>
+    <canvas id="repC" width="1123" height="794" aria-label="Vista previa del informe"></canvas>
+  </div>
+</section>
+
+<style>
+.fnd{background:var(--bg2)}
+#fAbs{width:100%;min-height:150px;font:inherit;font-size:16px;color:var(--ink);background:var(--bg3);border:1px solid var(--line);border-radius:8px;padding:12px;resize:vertical}
+#fAg{display:flex;flex-wrap:wrap;gap:6px 16px}
+.ck{display:flex;align-items:center;gap:6px;font-size:14px;color:var(--ink)}.ck input{width:18px;height:18px;min-height:auto}
+.fr{border-top:1px solid var(--line);padding:14px 0}
+.fh{display:flex;align-items:baseline;gap:10px;font-size:18px;font-weight:600}.fh a{color:inherit;text-decoration:none;border-bottom:1px dotted var(--mute)}.fh a:hover{color:var(--sky)}.fh em{font-style:normal;color:var(--mute);font-size:13px}
+.rk{color:var(--pink);font-weight:700;min-width:1.4em}
+.fm{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:8px 20px;margin:8px 0 6px 2em}
+.fm div{display:flex;flex-direction:column}.fm .lb{font-size:12px;color:var(--mute)}.fm b{font-weight:600}.fm small{color:var(--mute);font-size:12px}
+.af{display:block;height:6px;background:var(--bg3);border-radius:3px;margin:4px 0 2px;max-width:160px}.af i{display:block;height:100%;background:var(--sky);border-radius:3px}
+.sim{margin:4px 0 0 2em;padding-left:1.1em;font-size:14px;color:var(--mute)}.sim a{color:var(--ink)}.sim small{color:var(--mute)}
+.warn{background:#3a2a10;border-radius:8px;padding:10px 12px;color:#ffd79a}
+</style>
+<section class="sec fnd">
+  <div class="wrap">
+    <h2>Buscador de revista</h2>
+    <p class="legend">Pega el abstract en inglés. La afinidad compara su vocabulario con los títulos y palabras clave de lo publicado por cada revista en el periodo elegido arriba; los tiempos usan también los filtros de arriba.</p>
+    <textarea id="fAbs" placeholder="Background: ... Methods: ... Results: ... Conclusions: ..."></textarea>
+    <div class="ctrl">
+      <label>Presupuesto para APC<select id="fBud"><option value="0">Sin financiación (0 €)</option><option value="1000">Hasta 1.000 €</option><option value="2000">Hasta 2.000 €</option><option value="3000">Hasta 3.000 €</option><option value="inf">Sin límite</option></select></label>
+      <label style="flex-direction:row;align-items:center;gap:8px;min-height:44px"><input type="checkbox" id="fOA" style="width:20px;height:20px;min-height:auto"> La financiación exige publicar en abierto</label>
+      <label>Rama<select id="fRama"><option value="all">Todas</option></select></label>
+      <label>Ordenar<select id="fSort"><option value="sc">Por afinidad</option><option value="rp">Por tiempo total</option></select></label>
+      <label>Mostrar<select id="fN"><option>5</option><option selected>10</option><option>15</option></select></label>
+    </div>
+    <p class="legend" style="margin-top:16px">Editoriales con acuerdo de publicación en abierto en tu institución (solo se aplican a sus revistas híbridas). Por defecto, las del acuerdo CRUE-CSIC; el cupo de cada universidad es limitado, confírmalo con tu biblioteca.</p>
+    <div id="fAg"></div>
+    <div class="ctrl"><label>1 USD en euros<input id="fRate" value="0.93" inputmode="decimal" style="width:7em"></label><small id="fRateD" class="mute" style="align-self:center">se actualiza al buscar</small></div>
+    <div class="tools"><button class="pri" id="fGo">Buscar revistas</button></div>
+    <div id="fOut"></div>
+  </div>
+</section>
+
+<style>
+.tools{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0}
+td .iq{display:block;font-size:12px;color:var(--mute)}
+</style>
+<section class="sec">
+  <div class="wrap">
+    <h2>Tabla por revista</h2>
+    <p class="legend">Mediana en días (P25–P75 debajo). Cobertura: % de artículos con fecha de recepción y aceptación depositadas.</p>
+    <div class="scroll"><table id="tbl"></table></div>
+    <div class="tools">
+      <button id="csvS">Descargar resumen CSV</button>
+      <button id="csvR">Descargar artículos CSV</button>
+      <button id="bak">Copia de seguridad JSON</button>
+      <label style="display:flex"><input type="file" id="imp" accept=".json" style="display:none"><button type="button" onclick="document.getElementById('imp').click()">Importar copia</button></label>
+    </div>
+  </div>
+</section>
+
+<style>
+details{border-top:1px solid var(--line);padding:18px 0}
+summary{cursor:pointer;font-weight:600;font-size:20px;min-height:44px;display:flex;align-items:center}
+#jt input{width:100%;min-height:36px;padding:4px 8px}
+#jt select{min-height:36px;padding:4px 8px}
+#jt td{white-space:normal}
+.chips{display:flex;flex-wrap:wrap;gap:4px;min-width:280px}
+.chip{min-height:30px;padding:2px 8px;font-size:13px;font-weight:400;border-radius:15px;background:transparent;color:var(--mute)}
+.chip.on{background:var(--sky);border-color:var(--sky);color:#0a2540;font-weight:600}
+.method p,.method li{max-width:75ch}
+#log{background:#06192e;border-radius:8px;padding:12px;font-size:13px;max-height:260px;overflow:auto;white-space:pre-wrap;color:var(--mute)}
+</style>
+<section class="sec alt">
+  <div class="wrap">
+    <details>
+      <summary>Revistas incluidas</summary>
+      <p class="mute">Lista inicial de revistas de la categoría JCR Sport Sciences. Los cuartiles son orientativos y conviene comprobarlos con la edición vigente del JCR. Se buscan por ISSN (impreso o electrónico). Al añadir una revista se descargan sus últimos 12 meses en la siguiente actualización.</p>
+      <div class="scroll"><table id="jt"></table></div>
+      <div class="tools">
+        <button id="addJ">Añadir revista</button>
+        <button id="apcB">Actualizar costes (OpenAlex)</button>
+        <button id="resetJ">Restaurar lista inicial</button>
+        <button id="wipe">Borrar datos y recalcular</button>
+      </div>
+    </details>
+    <details class="method">
+      <summary>Método</summary>
+      <ul>
+        <li>Fuente: PubMed (E-utilities). Para cada revista se recuperan los artículos que entraron en PubMed en cada mes y las fechas del bloque History: <i>received</i>, <i>revised</i>, <i>accepted</i> y <i>epublish</i> (si falta, la fecha electrónica del artículo).</li>
+        <li>Si a un artículo open access le falta alguna fecha en PubMed, se lee la cabecera del propio artículo en PubMed Central (bloque <i>history</i> y fecha de publicación electrónica, las mismas que aparecen impresas en el paper) y se completan los huecos. La columna <i>fuente</i> del CSV indica de dónde sale cada registro.</li>
+        <li>Open access: artículos con texto completo gratuito en PubMed en el momento de la descarga (filtro <i>free full text</i>). Ese estado puede cambiar después por embargos.</li>
+        <li>Se excluyen editoriales, cartas, comentarios, erratas, retractaciones y similares.</li>
+        <li>Recepción → versión revisada usa la fecha <i>revised</i> que deposita la revista; suele ser la última versión revisada, no la primera, y muchas editoriales no la depositan.</li>
+        <li>Valores descartados: intervalos negativos, recepción → aceptación de 0 días (artefacto de depósito) y valores por encima de 3 años (2 años para aceptación → publicación).</li>
+        <li>Las cifras describen artículos aceptados y publicados; no incluyen manuscritos rechazados.</li>
+      </ul>
+    </details>
+    <details>
+      <summary>Registro</summary>
+      <div id="log"></div>
+    </details>
+  </div>
+</section>
+
+<script>
+{
+const KEY='tiempos-editoriales-sportsci-v1';
+const RAMAS={salud:'Salud y actividad física',med:'Medicina del deporte y lesiones',rend:'Análisis del rendimiento',fuerza:'Fuerza y acondicionamiento',fisio:'Fisiología del ejercicio',nutri:'Nutrición deportiva',biomec:'Biomecánica y control motor',psico:'Psicología del deporte'};
+const DEF=[
+['Sports Medicine','0112-1642','Q1','fisio fuerza med salud'],['British Journal of Sports Medicine','0306-3674','Q1','med salud'],['Journal of Sport and Health Science','2095-2546','Q1','salud fisio'],
+['Medicine & Science in Sports & Exercise','0195-9131','Q1','fisio salud'],['Scandinavian Journal of Medicine & Science in Sports','0905-7188','Q1','fisio med rend'],
+['International Journal of Sports Physiology and Performance','1555-0265','Q1','rend fuerza fisio'],['Journal of Science and Medicine in Sport','1440-2440','Q1','med salud rend'],
+['American Journal of Sports Medicine','0363-5465','Q1','med'],['European Journal of Sport Science','1746-1391','Q1','rend fisio fuerza'],['Journal of Sports Sciences','0264-0414','Q1','rend biomec psico'],
+['International Journal of Behavioral Nutrition and Physical Activity','1479-5868','Q1','salud nutri'],['Sports Medicine - Open','2198-9761','Q1','fisio med fuerza'],
+['Psychology of Sport and Exercise','1469-0292','Q1','psico'],['Exercise and Sport Sciences Reviews','0091-6331','Q1','fisio'],
+['Journal of the International Society of Sports Nutrition','1550-2783','Q1','nutri'],['BMJ Open Sport & Exercise Medicine','2055-7647','Q1','med salud'],
+['Biology of Sport','0860-021X','Q1','rend fuerza fisio'],['Knee Surgery, Sports Traumatology, Arthroscopy','0942-2056','Q1','med'],['Journal of Applied Physiology','8750-7587','Q1','fisio'],
+['Journal of Exercise Science & Fitness','1728-869X','Q1','salud fisio'],['Journal of Sports Science and Medicine','1303-2968','Q2','rend fuerza'],
+['European Journal of Applied Physiology','1439-6319','Q2','fisio fuerza'],['International Journal of Sports Medicine','0172-4622','Q2','fisio med rend'],
+['Science and Medicine in Football','2473-3938','Q2','rend'],['Frontiers in Sports and Active Living','2624-9367','Q2','rend salud psico'],
+['Journal of Strength and Conditioning Research','1064-8011','Q2','fuerza rend'],['Sports Health','1941-7381','Q2','med'],['Physical Therapy in Sport','1466-853X','Q2','med'],
+['Journal of Human Kinetics','1640-5544','Q2','fuerza rend biomec'],['Sports Biomechanics','1476-3141','Q2','biomec'],['Research Quarterly for Exercise and Sport','0270-1367','Q2','salud psico biomec'],
+['International Journal of Sport Nutrition and Exercise Metabolism','1526-484X','Q2','nutri fisio'],['Journal of Athletic Training','1062-6050','Q2','med'],
+['Applied Physiology, Nutrition, and Metabolism','1715-5312','Q2','fisio nutri'],['Clinical Journal of Sport Medicine','1050-642X','Q2','med'],
+['Orthopaedic Journal of Sports Medicine','2325-9671','Q2','med'],['Sports','2075-4663','Q2','rend fuerza salud'],
+['BMC Sports Science, Medicine and Rehabilitation','2052-1847','Q2','med salud'],['Journal of Functional Morphology and Kinesiology','2411-5142','Q2','fuerza biomec rend'],
+['International Journal of Sports Physical Therapy','2159-2896','Q2','med'],['Sports Medicine and Health Science','2666-3376','Q2','salud med'],
+['Translational Sports Medicine','2573-8488','Q2','med fisio'],['Human Movement Science','0167-9457','Q2','biomec'],
+['Journal of Applied Biomechanics','1065-8483','Q2','biomec'],['Journal of Electromyography and Kinesiology','1050-6411','Q2','biomec fisio'],
+['Journal of Sport Rehabilitation','1056-6716','Q2','med'],['Journal of Physical Activity and Health','1543-3080','Q2','salud'],
+['Journal of Sport & Exercise Psychology','0895-2779','Q2','psico'],['Journal of Aging and Physical Activity','1063-8652','Q2','salud'],
+['Pediatric Exercise Science','0899-8493','Q2','salud fisio'],['Motor Control','1087-1640','Q2','biomec']
+].map(([n,i,q,r])=>({n,i,q,r:r.split(' ')}));
+const MET={ra:'Recepción → aceptación',rr:'Recepción → versión revisada',ap:'Aceptación → publicación',rp:'Tiempo total (recepción → publicación)'};
+const MK=['rr','ra','ap','rp'];
+const EXCL=/^(Editorial|Comment|Letter|Erratum|Published Erratum|News|Retraction Notice|Retraction of Publication|Expression of Concern|Introductory Journal Article|Biography|Portrait|Congress|Corrected and Republished Article|Interview|Lecture)$/i;
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+let S;
+function idb(){return idb.p??=new Promise((ok,ko)=>{const r=indexedDB.open('tiempos-editoriales',1);r.onupgradeneeded=()=>r.result.createObjectStore('s');r.onsuccess=()=>ok(r.result);r.onerror=()=>ko(r.error)})}
+async function idbGet(){const d=await idb();return new Promise((ok,ko)=>{const q=d.transaction('s').objectStore('s').get('S');q.onsuccess=()=>ok(q.result);q.onerror=()=>ko(q.error)})}
+async function idbSet(v){const d=await idb();return new Promise((ok,ko)=>{const t=d.transaction('s','readwrite');t.objectStore('s').put(v,'S');t.oncomplete=()=>ok();t.onerror=()=>ko(t.error)})}
+async function load(){let v=null;try{v=await idbGet()}catch(e){}
+  if(!v){try{v=JSON.parse(localStorage.getItem(KEY))}catch(e){}}
+  S=v;
+  if(!S||!S.journals)S={journals:DEF.map(j=>({...j,r:[...j.r]})),rec:{},done:{},auto:true,updated:null};
+  if(S.ver!==2){S.rec={};S.done={};S.ver=2}
+  S.apc??={};S.abbr??={};S.removed??=[];
+  const have=new Set(S.journals.map(j=>j.i));
+  for(const d of DEF){if(!have.has(d.i)&&!S.removed.includes(d.i))S.journals.push({...d,r:[...d.r]})}
+  for(const j of S.journals)if(!j.r)j.r=[...(DEF.find(d=>d.i===j.i)?.r||[])];}
+function save(){clearTimeout(save.t);save.t=setTimeout(async()=>{try{await idbSet(S);try{localStorage.removeItem(KEY)}catch(e){}}catch(e){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e2){log('No se pudo guardar en el navegador: '+e2.message+'. Usa la copia de seguridad JSON.')}}},300)}
+function log(m){const l=$('log');l.textContent+=new Date().toLocaleTimeString()+'  '+m+'\n';l.scrollTop=l.scrollHeight}
+
+// ---- fechas ----
+const pad=n=>String(n).padStart(2,'0');
+const ym=(y,m)=>y+'-'+pad(m);
+function lastComplete(){const d=new Date();let y=d.getFullYear(),m=d.getMonth();if(m===0){y--;m=12}return ym(y,m)}
+function addM(s,k){let[y,m]=s.split('-').map(Number);m+=k;while(m>12){m-=12;y++}while(m<1){m+=12;y--}return ym(y,m)}
+function mEnd(s){const[y,m]=s.split('-').map(Number);return new Date(y,m,0).getDate()}
+const MON={jan:1,feb:2,mar:3,apr:4,may:5,jun:6,jul:7,aug:8,sep:9,oct:10,nov:11,dec:12};
+function dnum(el){if(!el)return null;const t=k=>el.getElementsByTagName(k)[0]?.textContent?.trim();
+  const y=+t('Year');let m=t('Month')||'1';const d=+(t('Day')||1);m=isNaN(+m)?MON[m.slice(0,3).toLowerCase()]:+m;
+  if(!y||!m)return null;return Math.round(Date.UTC(y,m-1,d)/864e5)}
+
+// ---- red ----
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const BASE='https://eutils.ncbi.nlm.nih.gov/entrez/eutils/';
+let lastReq=0;
+async function req(url,body){
+  for(let a=0;a<4;a++){
+    const w=lastReq+380-Date.now();if(w>0)await sleep(w);lastReq=Date.now();
+    try{const r=await fetch(url,body?{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body}:{});
+      if(r.ok)return await r.text();
+      if(r.status!==429&&r.status<500)throw new Error('HTTP '+r.status);
+    }catch(e){if(a===3)throw e}
+    await sleep(1500*(a+1));
+  }
+  throw new Error('Sin respuesta de PubMed');
+}
+async function esearch(term,from,to){
+  let ids=[],start=0,count=1;
+  while(start<count){
+    const u=BASE+'esearch.fcgi?db=pubmed&retmode=json&retmax=9999&retstart='+start+'&datetype=edat&mindate='+from+'&maxdate='+to+'&tool=tiempos_editoriales&term='+encodeURIComponent(term);
+    const j=JSON.parse(await req(u));count=+j.esearchresult.count;ids=ids.concat(j.esearchresult.idlist);start+=9999;
+  }
+  return ids;
+}
+async function efetch(ids){
+  const x=await req(BASE+'efetch.fcgi','db=pubmed&retmode=xml&tool=tiempos_editoriales&id='+ids.join(','));
+  return new DOMParser().parseFromString(x,'text/xml');
+}
+function parse(doc,issn,oaSet){
+  const out=[];
+  for(const a of doc.getElementsByTagName('PubmedArticle')){
+    const pmid=a.querySelector('MedlineCitation > PMID')?.textContent;if(!pmid)continue;
+    const types=[...a.getElementsByTagName('PublicationType')].map(t=>t.textContent.trim());
+    if(types.some(t=>EXCL.test(t)))continue;
+    const h={};for(const p of a.querySelectorAll('History > PubMedPubDate'))h[p.getAttribute('PubStatus')]=p;
+    const en=dnum(h.entrez||h.pubmed);if(en==null)continue;
+    const dt=new Date(en*864e5);const mon=ym(dt.getUTCFullYear(),dt.getUTCMonth()+1);
+    let ep=dnum(h.epublish);if(ep==null)ep=dnum(a.querySelector('ArticleDate[DateType="Electronic"]'));
+    const ids=[...a.querySelectorAll('PubmedData > ArticleIdList > ArticleId')];
+    const doi=ids.find(e=>e.getAttribute('IdType')==='doi')?.textContent||'';
+    const ti=(a.querySelector('MedlineCitation > Article > ArticleTitle')?.textContent||'').trim(),kw=[...a.querySelectorAll('KeywordList > Keyword')].map(e=>e.textContent.trim()).filter(Boolean).join('; ');
+    const pmc=(ids.find(e=>e.getAttribute('IdType')==='pmc')?.textContent||'').replace(/^PMC/i,'');
+    out.push([pmid,{j:issn,m:mon,rc:dnum(h.received),rv:dnum(h.revised),ac:dnum(h.accepted),ep,oa:oaSet.has(pmid)?1:0,rev:types.some(t=>/^(Review|Systematic Review|Meta-Analysis)$/i.test(t))?1:0,doi,pmc,src:'pubmed',t:ti,k:kw}]);
+  }
+  return out;
+}
+// Fechas impresas en el artículo (cabecera JATS de PubMed Central)
+function jdate(el){if(!el)return null;const t=k=>el.getElementsByTagName(k)[0]?.textContent?.trim();const y=+t('year'),m=+(t('month')||1),d=+(t('day')||1);return y&&m?Math.round(Date.UTC(y,m-1,d)/864e5):null}
+async function fillPMC(list){
+  let filled=0;
+  for(let b=0;b<list.length;b+=20){
+    const part=list.slice(b,b+20);
+    const x=await req(BASE+'efetch.fcgi','db=pmc&tool=tiempos_editoriales&id='+part.map(r=>r.pmc).join(','));
+    const doc=new DOMParser().parseFromString(x,'text/xml');
+    const byPmc=new Map(part.map(r=>[r.pmc,r]));
+    for(const art of doc.getElementsByTagName('article')){
+      const meta=art.getElementsByTagName('article-meta')[0];if(!meta)continue;
+      const idEl=[...meta.getElementsByTagName('article-id')].find(e=>/^(pmc|pmcid|pmcaid)$/.test(e.getAttribute('pub-id-type')));
+      const r=byPmc.get((idEl?.textContent||'').replace(/^PMC/i,''));if(!r)continue;
+      const H={};for(const d of meta.querySelectorAll('history > date'))H[d.getAttribute('date-type')]=d;
+      for(const ev of meta.querySelectorAll('pub-history > event')){const t=ev.getAttribute('event-type');const d=ev.getElementsByTagName('date')[0];if(t&&d&&!H[t])H[t]=d}
+      const rc=jdate(H.received),rv=jdate(H['rev-recd']||H.revised),ac=jdate(H.accepted);
+      const PD=[...meta.getElementsByTagName('pub-date')];
+      const pd=PD.find(p=>p.getAttribute('pub-type')==='epub')||PD.find(p=>p.getAttribute('date-type')==='pub'&&p.getAttribute('publication-format')==='electronic');
+      let ch=0;
+      if(r.rc==null&&rc!=null){r.rc=rc;ch++}if(r.rv==null&&rv!=null){r.rv=rv;ch++}if(r.ac==null&&ac!=null){r.ac=ac;ch++}
+      if(r.ep==null&&pd){const e=jdate(pd);if(e!=null){r.ep=e;ch++}}
+      r.pc=1;if(ch){r.src='pubmed+pmc';filled++}
+    }
+  }
+  return filled;
+}
+
+// ---- actualización ----
+let busy=false;
+function pending(){
+  const lc=lastComplete(),start=addM(lc,-11),list=[];
+  for(const j of S.journals){const d=S.done[j.i];const from=d?addM(d,1):start;if(from<=lc)list.push({j,from,to:lc})}
+  return list;
+}
+async function run(){
+  if(busy)return;const P=pending();
+  if(!P.length){log('Todo al día.');status();return}
+  busy=true;$('run').disabled=true;$('prog').style.display='block';
+  let k=0,added=0,fails=0;
+  for(const {j,from,to} of P){
+    $('status').textContent=`Descargando ${j.n} (${from} a ${to}) · ${k+1}/${P.length}`;
+    try{
+      const f=from.replace('-','/')+'/01',t=to.replace('-','/')+'/'+mEnd(to);
+      const ids=await esearch(j.i+'[is]',f,t);
+      const oa=new Set(ids.length?await esearch(j.i+'[is] AND free full text[sb]',f,t):[]);
+      const got=[];
+      for(let b=0;b<ids.length;b+=200){
+        const doc=await efetch(ids.slice(b,b+200));
+        const ta=doc.querySelector('MedlineTA')?.textContent;if(ta&&!S.abbr[j.i])S.abbr[j.i]=ta;
+        for(const [p,r] of parse(doc,j.i,oa)){S.rec[p]=r;got.push(r);added++}
+      }
+      const gap=got.filter(r=>r.oa&&r.pmc&&!r.pc&&(r.rc==null||r.rv==null||r.ac==null||r.ep==null));
+      let fl=0;
+      if(gap.length){$('status').textContent=`Leyendo ${gap.length} artículos en PubMed Central · ${j.n}`;
+        try{fl=await fillPMC(gap)}catch(e){log(`Aviso PMC en ${j.n}: ${e.message}`)}}
+      S.done[j.i]=to;S.updated=new Date().toISOString();save();
+      log(`${j.n}: ${ids.length} registros (${oa.size} OA), ${from}–${to}; ${gap.length} leídos en PMC, ${fl} completados con fechas del artículo`);
+    }catch(e){fails++;log(`ERROR en ${j.n}: ${e.message}`)}
+    k++;$('prog').firstElementChild.style.width=(100*k/P.length)+'%';
+  }
+  $('status').textContent='Consultando costes de publicación en OpenAlex…';
+  await fetchAPC(false);
+  busy=false;$('run').disabled=false;$('prog').style.display='none';
+  log(`Fin: ${added} artículos procesados${fails?`, ${fails} revistas con error (se reintentarán)`:''}.`);
+  if(fails&&fails===P.length)log('Si todas fallan, abre este archivo en Chrome, Firefox o Safari de escritorio con conexión a internet.');
+  render();
+}
+
+// ---- costes (OpenAlex) ----
+async function fetchAPC(force){
+  const now=Date.now();let k=0;
+  for(const j of S.journals){
+    const a=S.apc[j.i];if(!force&&a&&now-a.t<30*864e5&&('home' in a||a.nf))continue;
+    try{const r=await fetch('https://api.openalex.org/sources/issn:'+encodeURIComponent(j.i));
+      if(r.status===404){S.apc[j.i]={usd:null,list:[],t:now,nf:1};continue}
+      if(!r.ok)throw new Error('HTTP '+r.status);
+      const d=await r.json();S.apc[j.i]={usd:d.apc_usd??null,list:(d.apc_prices||[]).map(p=>({c:p.currency,p:p.price})),oa:d.is_oa?1:0,doaj:d.is_in_doaj?1:0,pub:d.host_organization_name||'',home:d.homepage_url||'',t:now};k++;
+    }catch(e){log('Coste de '+j.n+': '+e.message)}
+    await sleep(150);
+  }
+  save();if(k)log(`Costes de publicación actualizados desde OpenAlex (${k} revistas).`);
+}
+const nf=x=>Math.round(x).toLocaleString('es-ES');
+function apcOf(j){
+  if(j.apcm!=null&&j.apcm!=='')return{usd:+j.apcm,txt:nf(+j.apcm)+' $',src:'manual',kind:''};
+  const a=S.apc[j.i];if(!a||a.usd==null)return{usd:null,txt:'s/d',src:a?'openalex':'',kind:''};
+  const kind=a.oa?'OA':'híbrida';
+  if(a.usd===0)return{usd:0,txt:'Sin APC',src:'openalex',kind};
+  const eur=a.list?.find(p=>p.c==='EUR'),usdl=a.list?.find(p=>p.c==='USD'),oth=a.list?.[0];
+  const txt=eur?nf(eur.p)+' €':usdl?nf(usdl.p)+' $':oth?nf(oth.p)+' '+oth.c:nf(a.usd)+' $';
+  return{usd:a.usd,txt,src:'openalex',kind};
+}
+const abbr=j=>S.abbr[j.i]||(j.n.length>26?j.n.slice(0,25)+'…':j.n);
+
+// ---- estadística ----
+function q(a,p){if(!a.length)return null;const x=(a.length-1)*p,l=Math.floor(x),h=Math.ceil(x);return a[l]+(a[h]-a[l])*(x-l)}
+function stats(a){a.sort((x,y)=>x-y);return{n:a.length,md:q(a,.5),p25:q(a,.25),p75:q(a,.75),p90:q(a,.9)}}
+function vals(r){
+  const o={},d=(x,y)=>x!=null&&y!=null?y-x:null;
+  const ra=d(r.rc,r.ac);if(ra!=null&&ra>=1&&ra<=1095)o.ra=ra;
+  const rr=d(r.rc,r.rv);if(rr!=null&&rr>=1&&rr<=1095&&(r.ac==null||r.rv<=r.ac))o.rr=rr;
+  const ap=d(r.ac,r.ep);if(ap!=null&&ap>=0&&ap<=730)o.ap=ap;
+  const rp=d(r.rc,r.ep);if(rp!=null&&rp>=1&&rp<=1095)o.rp=rp;
+  return o;
+}
+function filtered(o={}){
+  const w=+$('win').value,lc=lastComplete(),cut=w>500?'0000':addM(lc,-(w-1));
+  const qf=$('qf').value,oaf=$('oaf').value,tf=$('tf').value,rf=o.rama??$('rf').value;
+  const J=new Map(S.journals.filter(j=>(qf==='all'||j.q===qf)&&(rf==='all'||j.r?.includes(rf))).map(j=>[j.i,j]));
+  const out=[];
+  for(const p in S.rec){const r=S.rec[p];
+    if(!J.has(r.j)||r.m<cut||r.m>lc)continue;
+    if(oaf==='oa'&&!r.oa)continue;
+    if(tf==='orig'&&r.rev||tf==='rev'&&!r.rev)continue;
+    out.push([p,r]);
+  }
+  return{rows:out,J};
+}
+
+// ---- render ----
+const f0=x=>x==null?'–':Math.round(x);
+function status(){
+  const n=Object.keys(S.rec).length,P=pending();
+  $('status').textContent=n?`${n.toLocaleString('es-ES')} artículos guardados · datos hasta ${Object.values(S.done).sort().pop()||'–'} · `+(P.length?`${P.length} revistas con meses pendientes`:'al día'):'Sin datos todavía.';
+  $('run').textContent=P.length?'Actualizar':'Al día';
+}
+function render(){
+  status();
+  const {rows,J}=filtered(),met=$('met').value;
+  const all={},per={};
+  for(const k of MK)all[k]=[];
+  for(const [,r] of rows){const v=vals(r);(per[r.j]??={n:0,cov:0,...Object.fromEntries(MK.map(k=>[k,[]]))});per[r.j].n++;if(r.rc!=null&&r.ac!=null)per[r.j].cov++;
+    for(const k of MK)if(v[k]!=null){all[k].push(v[k]);per[r.j][k].push(v[k])}}
+  // KPIs
+  $('kpis').innerHTML=['rr','ra','ap','rp'].map(k=>{const s=stats(all[k].slice());
+    return `<div class="k ${k===met?'hi':''}"><div class="v">${f0(s.md)}<span>días</span></div><div class="l">${MET[k]}</div><div class="s">mediana · P25–P75 ${f0(s.p25)}–${f0(s.p75)} · n = ${s.n.toLocaleString('es-ES')}</div></div>`}).join('');
+  // ranking
+  $('rankT').textContent=MET[met]+' por revista';
+  const R=[...J.values()].map(j=>({j,s:stats(per[j.i]?.[met]?.slice()||[])})).filter(x=>x.s.n>=5).sort((a,b)=>a.s.md-b.s.md);
+  if(!R.length){$('rank').innerHTML='<p class="mute">Sin datos suficientes para este filtro.</p>';$('axis').innerHTML=''}
+  else{
+    const mx=Math.max(...R.map(x=>x.s.p90))*1.05||1,pc=v=>(100*v/mx).toFixed(2)+'%';
+    $('rank').innerHTML=R.map(({j,s})=>`<div class="row"><div class="nm"><a href="${esc(jUrl(j))}" target="_blank" rel="noopener" data-ji="${esc(j.i)}">${esc(j.n)}</a><em>${esc(j.q)}</em></div><div class="trk"><div class="p90" style="left:${pc(s.p75)};width:${pc(s.p90-s.p75)}"></div><div class="iqr" style="left:${pc(s.p25)};width:${pc(Math.max(s.p75-s.p25,1))}"></div><div class="med" style="left:${pc(s.md)}"></div></div><div class="num">${f0(s.md)} d<small>n = ${s.n}</small></div></div>`).join('');
+    const ticks=[0,.25,.5,.75,1].map(t=>Math.round(mx*t));
+    $('axis').innerHTML=`<span></span><div>${ticks.map(t=>`<span>${t}</span>`).join('')}</div><span></span>`;
+  }
+  // tabla
+  const T=[...J.values()].map(j=>{const p=per[j.i];return{j,n:p?.n||0,cov:p?.n?100*p.cov/p.n:null,...Object.fromEntries(MK.map(k=>[k,stats(p?.[k]?.slice()||[])]))}});
+  T.sort((a,b)=>(a[met].md??1e9)-(b[met].md??1e9));
+  window._T=T;
+  const cell=s=>s.n?`${f0(s.md)}<span class="iq">${f0(s.p25)}–${f0(s.p75)} · n ${s.n}</span>`:'–';
+  $('tbl').innerHTML=`<thead><tr><th>Revista</th><th>Q</th><th>Artículos</th><th>Cobertura</th>${MK.map(k=>`<th>${MET[k]}</th>`).join('')}<th>APC</th></tr></thead><tbody>`+
+    T.map(t=>{const a=apcOf(t.j);return `<tr><td><a href="${esc(jUrl(t.j))}" target="_blank" rel="noopener" data-ji="${esc(t.j.i)}">${esc(t.j.n)}</a></td><td>${esc(t.j.q)}</td><td>${t.n}</td><td>${t.cov==null?'–':Math.round(t.cov)+'%'}</td>${MK.map(k=>`<td>${cell(t[k])}</td>`).join('')}<td>${esc(a.txt)}<span class="iq">${esc(a.kind)}${a.src==='manual'?' manual':''}</span></td></tr>`}).join('')+'</tbody>';
+  // tendencia
+  const byM={};for(const [,r] of rows){const v=vals(r)[met];if(v!=null)(byM[r.m]??=[]).push(v)}
+  window._trend=Object.keys(byM).sort().map(m=>({m,s:stats(byM[m])})).filter(x=>x.s.n>=10);
+  $('trendT').textContent='Evolución mensual · '+MET[met];
+  drawTrend();
+  renderJ();
+  try{drawReport($('repC'),2)}catch(e){log('Informe: '+e.message)}
+}
+function drawTrend(){
+  const svg=$('trend'),W=svg.clientWidth||600,H=260,D=window._trend||[];
+  if(D.length<2){svg.innerHTML=`<text x="0" y="30" fill="#a9bdd6" font-size="14">Se necesitan al menos 2 meses con datos.</text>`;return}
+  const L=44,Rr=16,Tp=16,B=34,mx=Math.max(...D.map(d=>d.s.p75))*1.1,mn=0;
+  const x=i=>L+(W-L-Rr)*i/(D.length-1),y=v=>Tp+(H-Tp-B)*(1-(v-mn)/(mx-mn));
+  const grid=[0,.25,.5,.75,1].map(t=>{const v=mn+(mx-mn)*t;return `<line x1="${L}" x2="${W-Rr}" y1="${y(v)}" y2="${y(v)}" stroke="#2a4d78"/><text x="${L-6}" y="${y(v)+4}" fill="#a9bdd6" font-size="12" text-anchor="end">${Math.round(v)}</text>`}).join('');
+  const band=D.map((d,i)=>`${x(i)},${y(d.s.p75)}`).join(' ')+' '+D.map((d,i)=>`${x(i)},${y(d.s.p25)}`).reverse().join(' ');
+  const line=D.map((d,i)=>`${x(i)},${y(d.s.md)}`).join(' ');
+  const step=Math.ceil(D.length/(W<500?4:8));
+  const lab=D.map((d,i)=>i%step===0||i===D.length-1?`<text x="${x(i)}" y="${H-10}" fill="#a9bdd6" font-size="12" text-anchor="middle">${esc(d.m)}</text>`:'').join('');
+  const pts=D.map((d,i)=>`<circle cx="${x(i)}" cy="${y(d.s.md)}" r="4" fill="#ff5c8a"><title>${esc(d.m)}: mediana ${Math.round(d.s.md)} d (n = ${d.s.n})</title></circle>`).join('');
+  svg.innerHTML=grid+`<polygon points="${band}" fill="#8fd3ff" opacity=".18"/><polyline points="${line}" fill="none" stroke="#ff5c8a" stroke-width="2.5"/>`+pts+lab;
+}
+function renderJ(){
+  $('jt').innerHTML='<thead><tr><th>Revista</th><th>ISSN</th><th>Q</th><th>Ramas</th><th>APC OpenAlex</th><th>APC manual ($)</th><th>Datos hasta</th><th></th></tr></thead><tbody>'+
+    S.journals.map((j,k)=>{const a=S.apc[j.i];const at=a?(a.usd==null?'s/d':nf(a.usd)+' $'+(a.oa?' · OA':' · híbrida')):'–';
+      return `<tr><td><input data-k="${k}" data-f="n" value="${esc(j.n)}" aria-label="Nombre"></td><td><input data-k="${k}" data-f="i" value="${esc(j.i)}" aria-label="ISSN" style="width:8em"></td><td><select data-k="${k}" data-f="q" aria-label="Cuartil">${['Q1','Q2','Q3'].map(q=>`<option${j.q===q?' selected':''}>${q}</option>`).join('')}</select></td><td><div class="chips">${Object.entries(RAMAS).map(([c,l])=>`<button type="button" class="chip${j.r?.includes(c)?' on':''}" data-rk="${k}" data-r="${c}" title="${esc(l)}" aria-pressed="${j.r?.includes(c)?'true':'false'}">${esc(l.split(' ')[0])}</button>`).join('')}</div></td><td>${esc(at)}</td><td><input data-k="${k}" data-f="apcm" value="${esc(j.apcm??'')}" inputmode="numeric" aria-label="APC manual en dólares" style="width:6em"></td><td>${esc(S.done[j.i]||'–')}</td><td><button data-del="${k}" aria-label="Quitar">Quitar</button></td></tr>`}).join('')+'</tbody>';
+}
+$('jt').addEventListener('change',e=>{const t=e.target,k=t.dataset.k;if(k==null)return;let v=t.value.trim();if(t.dataset.f==='i')v=v.toUpperCase();if(t.dataset.f==='apcm')v=v===''?null:+v.replace(/[^\d.]/g,'');S.journals[k][t.dataset.f]=v;save();render()});
+$('jt').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.del!=null){const j=S.journals[+b.dataset.del];if(DEF.some(d=>d.i===j.i))S.removed.push(j.i);S.journals.splice(+b.dataset.del,1);save();render();return}
+  if(b.dataset.rk!=null){const j=S.journals[+b.dataset.rk];j.r??=[];const c=b.dataset.r;j.r=j.r.includes(c)?j.r.filter(x=>x!==c):[...j.r,c];save();render()}});
+$('addJ').onclick=()=>{S.journals.push({n:'Nueva revista',i:'0000-0000',q:'Q2',r:[]});save();renderJ()};
+$('resetJ').onclick=()=>{S.journals=DEF.map(j=>({...j,r:[...j.r]}));S.removed=[];save();render()};
+$('apcB').onclick=async()=>{$('apcB').disabled=true;await fetchAPC(true);$('apcB').disabled=false;render()};
+$('wipe').onclick=()=>{if($('wipe').dataset.c){S.rec={};S.done={};save();$('wipe').textContent='Borrar datos y recalcular';delete $('wipe').dataset.c;render();run()}else{$('wipe').dataset.c=1;$('wipe').textContent='Pulsa otra vez para confirmar'}};
+
+// ---- exportar ----
+function dl(name,text,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)}
+const csvq=v=>{v=v==null?'':String(v);return /[",;\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
+const iso=d=>d==null?'':new Date(d*864e5).toISOString().slice(0,10);
+$('csvS').onclick=()=>{const T=window._T||[];const h=['revista','issn','cuartil','ramas','articulos','cobertura_pct'];for(const k of MK)h.push(k+'_n',k+'_mediana',k+'_p25',k+'_p75',k+'_p90');h.push('apc_usd','apc_lista','apc_fuente','modelo');
+  const L=[h.join(',')].concat(T.map(t=>{const a=apcOf(t.j);return [t.j.n,t.j.i,t.j.q,(t.j.r||[]).map(c=>RAMAS[c]).join('; '),t.n,t.cov==null?'':t.cov.toFixed(1)].concat(...MK.map(k=>[t[k].n,t[k].md,t[k].p25,t[k].p75,t[k].p90].map(v=>v==null?'':(+v).toFixed(1)))).concat([a.usd??'',a.txt,a.src,a.kind]).map(csvq).join(',')}));
+  dl('tiempos_editoriales_resumen_'+lastComplete()+'.csv',L.join('\n'),'text/csv')};
+$('csvR').onclick=()=>{const {rows}=filtered(),N=new Map(S.journals.map(j=>[j.i,j]));
+  const L=['pmid,pmcid,doi,revista,issn,cuartil,mes_pubmed,open_access,revision,fuente,received,revised,accepted,publicado_online,'+MK.join(',')];
+  for(const [p,r] of rows){const v=vals(r),j=N.get(r.j)||{};L.push([p,r.pmc?'PMC'+r.pmc:'',r.doi,j.n,r.j,j.q,r.m,r.oa,r.rev,r.src||'pubmed',iso(r.rc),iso(r.rv),iso(r.ac),iso(r.ep),...MK.map(k=>v[k]??'')].map(csvq).join(','))}
+  dl('tiempos_editoriales_articulos_'+lastComplete()+'.csv',L.join('\n'),'text/csv')};
+$('bak').onclick=()=>dl('tiempos_editoriales_copia_'+new Date().toISOString().slice(0,10)+'.json',JSON.stringify(S),'application/json');
+$('imp').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const d=JSON.parse(await f.text());if(!d.journals||!d.rec)throw new Error('formato no válido');S=d;S.ver??=1;if(S.ver!==2)log('La copia es de una versión anterior sin títulos: el buscador necesitará volver a descargar los datos.');S.ver=2;save();IDX=null;render();log('Copia importada.')}catch(err){log('No se pudo importar: '+err.message)}e.target.value=''};
+
+// ---- informe ----
+const C={navy:'#0a2540',ink:'#14263d',mute:'#5f7389',line:'#d5dee8',iqr:'#9cc9ef',p90:'#c6dff3',pink:'#e8386d',sky:'#8fd3ff',band:'#eaf3fb'};
+const FF='"Hanken Grotesk",Helvetica,Arial,sans-serif';
+const fmtD=d=>d.toLocaleDateString('es-ES',{day:'2-digit',month:'2-digit',year:'numeric'});
+const MDPI_FR=['2075-4663','2411-5142'];
+function excl(j){if(!$('rEx').checked)return false;const p=S.apc[j.i]?.pub||'';return /MDPI|Multidisciplinary Digital Publishing|Frontiers/i.test(p)||/^Frontiers/i.test(j.n)||MDPI_FR.includes(j.i)}
+function freeOf(j){
+  if(j.apcm!=null&&j.apcm!=='')return +j.apcm===0?'Sin APC (manual)':null;
+  const a=S.apc[j.i];if(!a||a.nf)return null;
+  if(a.oa&&a.usd===0)return 'OA diamante';
+  if(!a.oa)return 'Suscripción';
+  return null;
+}
+function repData(){
+  const rama=$('rRama').value,metric=$('rMet').value,minN=+$('rMin').value;
+  const {rows,J}=filtered({rama});
+  const per=new Map();const all=Object.fromEntries(MK.map(k=>[k,[]]));const byM={};let withD=0;
+  for(const [,r] of rows){const v=vals(r);let p=per.get(r.j);if(!p){p={n:0,...Object.fromEntries(MK.map(k=>[k,[]]))};per.set(r.j,p)}p.n++;
+    if(v.ra!=null){withD++;(byM[r.m]??=[]).push(v.ra)}
+    for(const k of MK)if(v[k]!=null){p[k].push(v[k]);all[k].push(v[k])}}
+  const J2=[...J.values()].map(j=>{const p=per.get(j.i);return{j,n:p?.n||0,...Object.fromEntries(MK.map(k=>[k,stats(p?.[k]?.slice()||[])]))}});
+  const elig=J2.filter(x=>x[metric].n>=minN&&!excl(x.j)).sort((a,b)=>a[metric].md-b[metric].md);
+  const top=elig.slice(0,5);
+  const free=elig.filter(x=>freeOf(x.j)).slice(0,5);
+  const bars=J2.filter(x=>x.ra.n>=minN).sort((a,b)=>a.ra.md-b.ra.md);
+  const trend=Object.keys(byM).sort().map(m=>({m,s:stats(byM[m])})).filter(x=>x.s.n>=5);
+  const w=+$('win').value,lc=lastComplete(),months=Object.keys(byM).sort();
+  return{rama,metric,minN,rows,J2,top,free,bars,trend,kpi:Object.fromEntries(MK.map(k=>[k,stats(all[k])])),withD,
+    from:w>500?(months[0]||'–'):addM(lc,-(w-1)),to:lc,nJ:J2.filter(x=>x.n>0).length};
+}
+function fit(ctx,t,w){t=String(t);if(ctx.measureText(t).width<=w)return t;while(t.length>1&&ctx.measureText(t+'…').width>w)t=t.slice(0,-1);return t+'…'}
+function ticks(mx,n){const raw=mx/n,p=10**Math.floor(Math.log10(raw||1)),s=[1,2,2.5,5,10].map(x=>x*p).find(x=>x>=raw)||p*10;const o=[];for(let v=0;v<=mx+1e-9;v+=s)o.push(v);return o}
+function drawReport(cv,sc){
+  const hits=[];cv._hits=hits;const D=repData(),W=1123,H=794;cv.width=Math.round(W*sc);cv.height=Math.round(H*sc);
+  const x=cv.getContext('2d');x.setTransform(sc,0,0,sc,0,0);x.fillStyle='#fff';x.fillRect(0,0,W,H);x.textBaseline='alphabetic';
+  const T=(t,X,Y,o={})=>{x.font=`${o.w||400} ${o.s||10}px ${FF}`;x.fillStyle=o.c||C.ink;x.textAlign=o.a||'left';x.fillText(o.max?fit(x,t,o.max):t,X,Y)};
+  const sec=(t,X,Y,w)=>{T(t,X,Y,{s:13,w:700,c:C.navy,max:w});x.fillStyle=C.navy;x.fillRect(X,Y+6,w,1.2)};
+  const ramaL=D.rama==='all'?'Todas las ramas':RAMAS[D.rama];
+  const qf=$('qf').value,oaf=$('oaf').value,tf=$('tf').value,ex=$('rEx').checked;
+  // cabecera
+  x.fillStyle=C.navy;x.fillRect(0,0,W,78);
+  T('Tiempos editoriales · '+ramaL,30,38,{s:25,w:700,c:'#fff',max:820});
+  T(`Revistas JCR Sport Sciences ${qf==='all'?'Q1–Q2':qf} · ${oaf==='oa'?'artículos open access':'todos los artículos'}${tf==='orig'?' (originales)':tf==='rev'?' (revisiones)':''} · entrada en PubMed ${D.from} a ${D.to} · ${nf(D.rows.length)} artículos de ${D.nJ} revistas`,30,60,{s:11,c:C.sky,max:860});
+  T('Generado el '+fmtD(new Date()),W-30,38,{s:10,c:'#fff',a:'right'});
+  // KPIs
+  const K=[['rr','Recepción → versión revisada'],['ra','Recepción → aceptación'],['ap','Aceptación → publicación'],['rp','Tiempo total del proceso']];
+  const kw=(W-60)/5;
+  K.forEach(([k,l],i)=>{const s=D.kpi[k],X=30+i*kw,v=s.n?String(Math.round(s.md)):'–';T(v,X,128,{s:30,w:300,c:k===D.metric?C.pink:C.navy});
+    x.font=`300 30px ${FF}`;const wN=x.measureText(v).width;T('días',X+wN+5,128,{s:11,c:C.mute});
+    T(l,X,144,{s:10,w:600});T(s.n?`mediana · P25–P75 ${Math.round(s.p25)}–${Math.round(s.p75)} · n ${nf(s.n)}`:'sin datos',X,157,{s:8.5,c:C.mute,max:kw-10})});
+  {const X=30+4*kw,pc=D.rows.length?100*D.withD/D.rows.length:0;T(D.rows.length?Math.round(pc)+'%':'–',X,128,{s:30,w:300,c:C.navy});T('Cobertura de fechas',X,144,{s:10,w:600});T('artículos con recepción y aceptación',X,157,{s:8.5,c:C.mute,max:kw-10})}
+  x.fillStyle=C.line;x.fillRect(30,168,W-60,1);
+  const LX=30,LW=515,RX=575,RW=W-30-RX;
+  // tablas de ranking
+  function table(list,Y0,title,last,rh,empty){
+    sec(title,LX,Y0,LW);
+    const cols=[['#',LX,'left'],['Revista',LX+16,'left'],['Rec → acept.',LX+272,'right'],['Acept. → pub.',LX+342,'right'],['Tiempo total',LX+410,'right'],['n',LX+440,'right'],[last,LX+LW,'right']];
+    cols.forEach(([t,cx,a])=>T(t,cx,Y0+19,{s:8.5,w:600,c:C.mute,a}));
+    if(!list.length){T(empty,LX,Y0+44,{s:10,c:C.mute,max:LW});return}
+    list.forEach((t,i)=>{const Y=Y0+28+i*rh,m=rh/2;x.fillStyle=i%2?'#fff':C.band;x.fillRect(LX,Y,LW,rh-2);
+      T(String(i+1),LX+4,Y+m+4,{s:12,w:700,c:C.pink});
+      const a=apcOf(t.j),fr=freeOf(t.j);
+      T(t.j.n,LX+16,Y+m-2,{s:10,w:700,max:200});hits.push([LX,Y,LX+LW,Y+rh-2,t]);T(`${t.j.q}${a.kind?' · '+a.kind:''}`,LX+16,Y+m+9,{s:8,c:C.mute});
+      [['ra',272],['ap',342],['rp',410]].forEach(([k,o])=>{const s=t[k],hi=k===D.metric;T(s.n?Math.round(s.md)+' d':'–',LX+o,Y+m-2,{s:10.5,w:hi?700:400,c:hi?C.pink:C.ink,a:'right'});if(s.n)T(`${Math.round(s.p25)}–${Math.round(s.p75)}`,LX+o,Y+m+9,{s:8,c:C.mute,a:'right'})});
+      T(String(t[D.metric].n),LX+440,Y+m+3,{s:9,c:C.mute,a:'right'});
+      if(last==='APC'){T(a.txt,LX+LW-4,Y+m-2,{s:10.5,w:600,a:'right'});if(a.src==='manual')T('manual',LX+LW-4,Y+m+9,{s:8,c:C.mute,a:'right'})}
+      else{T(fr||'',LX+LW-4,Y+m+3,{s:10,w:600,a:'right'})}});
+  }
+  table(D.top,192,`Top 5 más rápidas · ${MET[D.metric]}`,'APC',31,`Ninguna revista llega a ${D.minN} artículos con este filtro.`);
+  const fr=$('rFree').checked;
+  if(fr)table(D.free,404,'Publicar sin coste · top 5 más rápidas','Modelo',29,'Ninguna revista sin coste de publicación llega al mínimo de artículos con este filtro.');
+  if(ex)T(`MDPI y Frontiers excluidas ${fr?'de ambos rankings':'del ranking'} (sí aparecen en los gráficos).`,LX,fr?404+28+5*29+10:192+28+5*31+10,{s:8,c:C.mute});
+  // tendencia (izquierda abajo)
+  const TY=fr?612:412;sec('Evolución mensual · recepción → aceptación',LX,TY,LW);
+  const Tr=D.trend;
+  if(Tr.length<2)T('Se necesitan al menos 2 meses con 5 o más artículos.',LX,TY+26,{s:10,c:C.mute});
+  else{const P2={l:LX+30,r:LX+LW-6,t:TY+18,b:H-48},mx=Math.max(...Tr.map(d=>d.s.p75))*1.1,
+      X=i=>P2.l+(P2.r-P2.l)*i/(Tr.length-1),Y=v=>P2.b-(P2.b-P2.t)*v/mx;
+    x.strokeStyle=C.line;x.lineWidth=.8;ticks(mx,3).forEach(v=>{x.beginPath();x.moveTo(P2.l,Y(v));x.lineTo(P2.r,Y(v));x.stroke();T(String(v),P2.l-5,Y(v)+3,{s:8,c:C.mute,a:'right'})});
+    x.beginPath();Tr.forEach((d,i)=>x.lineTo(X(i),Y(d.s.p75)));[...Tr].reverse().forEach((d,j)=>x.lineTo(X(Tr.length-1-j),Y(d.s.p25)));x.closePath();x.fillStyle=C.band;x.fill();
+    x.beginPath();Tr.forEach((d,i)=>x.lineTo(X(i),Y(d.s.md)));x.strokeStyle=C.navy;x.lineWidth=1.8;x.stroke();
+    Tr.forEach((d,i)=>{x.beginPath();x.arc(X(i),Y(d.s.md),2.4,0,7);x.fillStyle=C.navy;x.fill()});
+    const st=Math.ceil(Tr.length/6);Tr.forEach((d,i)=>{if((Tr.length-1-i)%st===0)T(d.m,X(i),P2.b+11,{s:8,c:C.mute,a:i===Tr.length-1?'right':i===0?'left':'center'})});
+    const l=Tr[Tr.length-1];T(`${Math.round(l.s.md)} d`,X(Tr.length-1),Y(l.s.md)-7,{s:9,w:700,c:C.pink,a:'right'});}
+  // barras (derecha arriba)
+  sec('Recepción → aceptación por revista (días)',RX,192,RW);
+  const B=D.bars.slice(0,12),hl=new Set([...D.top,...($('rFree').checked?D.free:[])].map(t=>t.j.i));let ly=230;
+  if(!B.length)T('Sin revistas con datos suficientes.',RX,216,{s:10,c:C.mute});
+  else{const nmW=150,tx0=RX+nmW,tx1=RX+RW-44,mx=Math.max(...B.map(b=>b.ra.p90))*1.05,s=v=>tx0+(tx1-tx0)*v/mx;
+    const rh=Math.min(20,236/B.length),y0=204;
+    ticks(mx,5).forEach(v=>{x.fillStyle=C.line;x.fillRect(s(v),y0,.6,rh*B.length);T(String(v),s(v),y0+rh*B.length+11,{s:8,c:C.mute,a:'center'})});
+    B.forEach((b,i)=>{const cy=y0+i*rh+rh/2,on=hl.has(b.j.i);
+      T(abbr(b.j),RX,cy+3,{s:8.5,w:on?700:400,c:on?C.pink:C.ink,max:nmW-8});hits.push([RX,cy-rh/2,RX+RW,cy+rh/2,b]);
+      x.fillStyle=C.p90;x.fillRect(s(b.ra.p75),cy-1,Math.max(s(b.ra.p90)-s(b.ra.p75),0),2);
+      x.fillStyle=C.iqr;x.fillRect(s(b.ra.p25),cy-4,Math.max(s(b.ra.p75)-s(b.ra.p25),1.5),8);
+      x.fillStyle=on?C.pink:C.navy;x.fillRect(s(b.ra.md)-1.2,cy-6,2.4,12);
+      T(`${Math.round(b.ra.md)}`,RX+RW,cy+3,{s:9,w:700,a:'right'});T(`n ${b.ra.n}`,RX+RW-18,cy+3,{s:7,c:C.mute,a:'right'})});
+    ly=y0+rh*B.length+24;
+    x.fillStyle=C.navy;x.fillRect(RX,ly-6,2.4,9);T('mediana',RX+6,ly+2,{s:8,c:C.mute});
+    x.fillStyle=C.iqr;x.fillRect(RX+50,ly-4,16,6);T('P25–P75',RX+70,ly+2,{s:8,c:C.mute});
+    x.fillStyle=C.p90;x.fillRect(RX+112,ly-2,16,2);T('hasta P90',RX+132,ly+2,{s:8,c:C.mute});
+    x.fillStyle=C.pink;x.fillRect(RX+180,ly-6,2.4,9);T('en algún top 5',RX+186,ly+2,{s:8,c:C.mute});T('cifra en negro = mediana (días)',RX+258,ly+2,{s:8,c:C.mute});
+    if(D.bars.length>12)T(`+${D.bars.length-12} revistas más lentas no mostradas`,RX+RW,ly+2,{s:8,c:C.mute,a:'right'});}
+  // dispersión (derecha abajo)
+  const SY=Math.max(ly+32,470);sec('Tiempo total frente a coste de publicación',RX,SY,RW);
+  const pts=D.J2.filter(t=>t.rp.n>=D.minN).map(t=>({t,a:apcOf(t.j)})).filter(p=>p.a.usd!=null);
+  const noA=D.J2.filter(t=>t.rp.n>=D.minN&&apcOf(t.j).usd==null).map(t=>abbr(t.j));
+  const P={l:RX+40,r:RX+RW-8,t:SY+20,b:H-74};
+  if(pts.length<2)T('Faltan revistas con APC y tiempos suficientes para este gráfico.',RX,SY+36,{s:10,c:C.mute});
+  else{const mxX=Math.max(...pts.map(p=>p.a.usd))*1.08||1,mxY=Math.max(...pts.map(p=>p.t.rp.md))*1.1;
+    const sx=v=>P.l+(P.r-P.l)*v/mxX,sy=v=>P.b-(P.b-P.t)*v/mxY;
+    x.strokeStyle=C.line;x.lineWidth=.8;
+    ticks(mxY,3).forEach(v=>{x.beginPath();x.moveTo(P.l,sy(v));x.lineTo(P.r,sy(v));x.stroke();T(String(v),P.l-5,sy(v)+3,{s:8,c:C.mute,a:'right'})});
+    ticks(mxX,5).forEach(v=>T(nf(v),sx(v),P.b+11,{s:8,c:C.mute,a:'center'}));
+    T('APC (USD, OpenAlex)',P.r,P.b+22,{s:8,c:C.mute,a:'right'});
+    x.save();x.translate(RX+9,(P.t+P.b)/2);x.rotate(-Math.PI/2);T('Tiempo total (días)',0,0,{s:8,c:C.mute,a:'center'});x.restore();
+    const mX=stats(pts.map(p=>p.a.usd)).md,mY=stats(pts.map(p=>p.t.rp.md)).md;
+    x.setLineDash([3,3]);x.strokeStyle=C.mute;x.beginPath();x.moveTo(sx(mX),P.t);x.lineTo(sx(mX),P.b);x.moveTo(P.l,sy(mY));x.lineTo(P.r,sy(mY));x.stroke();x.setLineDash([]);
+    T('más rápidas y baratas',P.l+4,P.b-5,{s:8,w:600,c:C.mute});
+    const boxes=[];const ord=pts.sort((a,b)=>hl.has(a.t.j.i)-hl.has(b.t.j.i));
+    for(const p of ord){const X=sx(p.a.usd),Y=sy(p.t.rp.md),on=hl.has(p.t.j.i);
+      x.beginPath();x.arc(X,Y,on?4.2:3.2,0,7);x.fillStyle=on?C.pink:C.navy;x.fill();boxes.push([X-5,Y-5,X+5,Y+5]);hits.push([X-7,Y-7,X+7,Y+7,p.t]);}
+    for(const p of [...ord].reverse()){const X=sx(p.a.usd),Y=sy(p.t.rp.md),on=hl.has(p.t.j.i);x.font=`${on?700:400} 8px ${FF}`;
+      const lb=fit(x,abbr(p.t.j),110),w=x.measureText(lb).width;
+      for(const [dx,dy,al] of [[7,3,'left'],[-7,3,'right'],[0,-8,'center'],[0,13,'center']]){
+        const x0=al==='left'?X+dx:al==='right'?X+dx-w:X-w/2,y0=Y+dy-8,bx=[x0,y0,x0+w,y0+10];
+        if(bx[0]<P.l||bx[2]>P.r+6||bx[1]<P.t-4||bx[3]>P.b)continue;
+        if(boxes.some(b=>!(bx[2]<b[0]||bx[0]>b[2]||bx[3]<b[1]||bx[1]>b[3])))continue;
+        boxes.push(bx);T(lb,X+dx,Y+dy,{s:8,w:on?700:400,c:on?C.pink:C.ink,a:al});break}}
+  }
+  if(noA.length)T('Sin APC en OpenAlex: '+noA.join(', '),RX,H-38,{s:7.5,c:C.mute,max:RW});
+  // pie
+  x.fillStyle=C.line;x.fillRect(30,H-28,W-60,.8);
+  const ap=Object.values(S.apc).map(a=>a.t).filter(Boolean);
+  T(`Fuentes: PubMed y PubMed Central (fechas de recepción, revisión, aceptación y publicación online depositadas por cada revista). Tiempo total = recepción → publicación online. Medianas en días; solo revistas con n ≥ ${D.minN}.`,30,H-14,{s:7.2,c:C.mute,max:W-60});
+  T(`APC y modelo: OpenAlex${ap.length?', consultado el '+fmtD(new Date(Math.max(...ap))):''}. ${$('rFree').checked?'Suscripción = revista no OA o híbrida, sin coste si no se elige publicar en abierto; OA diamante = abierta y sin APC. ':''}s/d = sin dato. Cuartiles orientativos. Solo artículos aceptados y publicados.`,30,H-5,{s:7.2,c:C.mute,max:W-60});
+}
+
+function jUrl(j){const h=S.apc[j.i]?.home;return /^https?:\/\//.test(h||'')?h:'https://portal.issn.org/resource/ISSN/'+encodeURIComponent(j.i)}
+function jInfo(t){const j=t.j||t,a=apcOf(j),pub=S.apc[j.i]?.pub,fr=freeOf(j),L=[];
+  L.push(['b',j.n]);
+  L.push(['',[pub,'ISSN '+j.i,j.q].filter(Boolean).join(' · ')]);
+  if(j.r?.length)L.push(['',(j.r||[]).map(c=>RAMAS[c]).join(', ')]);
+  L.push(['',`Modelo: ${a.kind||'sin dato'}${fr?' ('+fr.toLowerCase()+')':''} · APC: ${a.txt}`]);
+  if(t.ra){const f=(s,l)=>s.n?`${l} ${Math.round(s.md)} d (P25–P75 ${Math.round(s.p25)}–${Math.round(s.p75)}, n ${s.n})`:null;
+    [f(t.ra,'Recepción → aceptación:'),f(t.ap,'Aceptación → publicación:'),f(t.rp,'Tiempo total:')].filter(Boolean).forEach(x=>L.push(['',x]))}
+  L.push(['m','Clic para abrir la web de la revista']);return L}
+function openUrl(u){const a=document.createElement('a');a.href=u;a.target='_blank';a.rel='noopener';document.body.appendChild(a);a.click();a.remove()}
+{const tip=document.createElement('div');tip.id='tip';tip.setAttribute('role','tooltip');document.body.appendChild(tip);
+ const show=(L,cx,cy)=>{tip.replaceChildren(...L.map(([k,t])=>{const d=document.createElement('div');d.textContent=t;if(k)d.className=k;return d}));tip.style.display='block';
+   const w=tip.offsetWidth,h=tip.offsetHeight;tip.style.left=Math.min(cx+14,innerWidth-w-8)+'px';tip.style.top=(cy+16+h>innerHeight?cy-h-10:cy+16)+'px'};
+ const hide=()=>{tip.style.display='none'};
+ const hitAt=e=>{const cv=$('repC'),r=cv.getBoundingClientRect(),X=(e.clientX-r.left)*1123/r.width,Y=(e.clientY-r.top)*794/r.height;
+   return (cv._hits||[]).find(h=>X>=h[0]&&X<=h[2]&&Y>=h[1]&&Y<=h[3])};
+ $('repC').addEventListener('mousemove',e=>{const h=hitAt(e);$('repC').style.cursor=h?'pointer':'default';h?show(jInfo(h[4]),e.clientX,e.clientY):hide()});
+ $('repC').addEventListener('mouseleave',hide);
+ $('repC').addEventListener('click',e=>{const h=hitAt(e);if(h)openUrl(jUrl(h[4].j))});
+ document.addEventListener('mouseover',e=>{const el=e.target.closest('[data-ji]');if(!el)return;const j=S.journals.find(x=>x.i===el.dataset.ji);if(!j)return;
+   const t=(window._T||[]).find(x=>x.j.i===j.i)||j;show(jInfo(t),e.clientX,e.clientY)});
+ document.addEventListener('mousemove',e=>{if(e.target.closest('[data-ji]')&&tip.style.display==='block'){const w=tip.offsetWidth,h=tip.offsetHeight;tip.style.left=Math.min(e.clientX+14,innerWidth-w-8)+'px';tip.style.top=(e.clientY+16+h>innerHeight?e.clientY-h-10:e.clientY+16)+'px'}});
+ document.addEventListener('mouseout',e=>{if(e.target.closest('[data-ji]'))hide()});
+}
+async function repCanvas(sc){await document.fonts?.ready;const cv=document.createElement('canvas');drawReport(cv,sc);return cv}
+function crc32(b){let c,t=crc32.t;if(!t){t=crc32.t=new Uint32Array(256);for(let n=0;n<256;n++){c=n;for(let k=0;k<8;k++)c=c&1?0xedb88320^(c>>>1):c>>>1;t[n]=c>>>0}}c=-1;for(let i=0;i<b.length;i++)c=t[(c^b[i])&255]^(c>>>8);return(c^-1)>>>0}
+async function png300(cv){
+  const buf=new Uint8Array(await (await new Promise(r=>cv.toBlob(r,'image/png'))).arrayBuffer());
+  const ppm=11811,ch=new Uint8Array(21),dv=new DataView(ch.buffer);dv.setUint32(0,9);ch.set([112,72,89,115],4);dv.setUint32(8,ppm);dv.setUint32(12,ppm);ch[16]=1;dv.setUint32(17,crc32(ch.subarray(4,17)));
+  const out=new Uint8Array(buf.length+21);out.set(buf.subarray(0,33));out.set(ch,33);out.set(buf.subarray(33),54);return new Blob([out],{type:'image/png'});
+}
+const repName=()=>'informe_tiempos_'+($('rRama').value==='all'?'todas':$('rRama').value)+'_'+lastComplete();
+$('rPrev').onclick=async()=>{await document.fonts?.ready;drawReport($('repC'),2)};
+$('rPng').onclick=async()=>{const cv=await repCanvas(3508/1123);const b=await png300(cv);const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=repName()+'.png';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},800)};
+function loadJsPDF(){return window.jspdf?Promise.resolve():new Promise((ok,ko)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js';s.onload=ok;s.onerror=()=>ko(new Error('No se pudo cargar jsPDF'));document.head.appendChild(s)})}
+$('rPdf').onclick=async()=>{try{await loadJsPDF();const cv=await repCanvas(3508/1123);const pdf=new window.jspdf.jsPDF({orientation:'landscape',unit:'mm',format:'a4'});pdf.addImage(cv.toDataURL('image/png'),'PNG',0,0,297,210);const k=297/1123;for(const h of cv._hits||[])pdf.link(h[0]*k,h[1]*k,(h[2]-h[0])*k,(h[3]-h[1])*k,{url:jUrl(h[4].j)});pdf.save(repName()+'.pdf')}catch(e){log('PDF: '+e.message)}};
+for(const id of ['rf','rRama'])$(id).insertAdjacentHTML('beforeend',Object.entries(RAMAS).map(([c,l])=>`<option value="${c}">${esc(l)}</option>`).join(''));
+for(const id of ['rRama','rMet','rMin','rEx','rFree'])$(id).onchange=()=>drawReport($('repC'),2);
+
+for(const id of ['win','qf','oaf','tf','met','rf'])$(id).onchange=render;
+$('run').onclick=run;
+$('auto').onchange=e=>{S.auto=e.target.checked;save()};
+const ro=new ResizeObserver(drawTrend);ro.observe($('trend'));
+
+// ---- buscador de revista ----
+const STOP=new Set(('a about above after again against all also am an and any are as at be because been before being below between both but by can could did do does doing down during each few for from further had has have having he her here hers him his how i if in into is it its itself just me more most my no nor not now of off on once only or other our out over own same she should so some such than that the their them then there these they this those through to too under until up very was we were what when where which while who whom why will with would you your '+
+ 'study studies result results effect effects analysis analyses using use used based among compared comparison participant participants data method methods conclusion conclusions aim aims purpose objective objectives significant significantly group groups found findings present investigate investigated evaluate evaluated assess assessed examine examined however therefore may might total showed show shows associated association including included new two three one high higher low lower increase increased decrease decreased difference differences different related relationship role impact level levels review systematic').split(' '));
+function toks(t){const w=String(t).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9\s-]/g,' ').replace(/-/g,' ').split(/\s+/)
+  .filter(x=>x.length>2&&!STOP.has(x)&&!/^\d+$/.test(x)).map(x=>x.endsWith('ies')&&x.length>5?x.slice(0,-3)+'y':x.endsWith('s')&&!x.endsWith('ss')&&x.length>4?x.slice(0,-1):x);
+  const o=[...w];for(let i=0;i<w.length-1;i++)o.push(w[i]+'_'+w[i+1]);return o}
+function vec(tk,idf){const m=new Map();for(const t of tk)if(idf.has(t))m.set(t,(m.get(t)||0)+1);let n=0;for(const [t,c] of m){const v=(1+Math.log(c))*idf.get(t);m.set(t,v);n+=v*v}n=Math.sqrt(n)||1;for(const [t,v] of m)m.set(t,v/n);return m}
+let IDX=null;
+function buildIndex(){
+  const key=Object.keys(S.rec).length+'|'+$('win').value;if(IDX&&IDX.key===key)return IDX;
+  const w=+$('win').value,lc=lastComplete(),cut=w>500?'0000':addM(lc,-(w-1));
+  const docs=[],df=new Map();
+  for(const p in S.rec){const r=S.rec[p];if(!r.t||r.m<cut||r.m>lc)continue;const tk=toks(r.t+' '+(r.k||'').replace(/;/g,' '));docs.push({p,r,tk});for(const t of new Set(tk))df.set(t,(df.get(t)||0)+1)}
+  const N=docs.length,idf=new Map();for(const [t,c] of df)if(c>=2||N<50)idf.set(t,Math.log(1+N/c));
+  for(const d of docs)d.v=vec(d.tk,idf);
+  return IDX={key,docs,idf,N};
+}
+function cosine(a,b){let s=0;const [x,y]=a.size<b.size?[a,b]:[b,a];for(const [t,v] of x){const u=y.get(t);if(u)s+=v*u}return s}
+const AGREE={Elsevier:/elsevier/i,'Springer Nature':/springer|biomed central|bmc/i,Wiley:/wiley/i,'Taylor & Francis':/taylor|francis|informa|routledge/i,SAGE:/sage/i,'Wolters Kluwer (LWW)':/lippincott|wolters/i,'Human Kinetics':/human kinetics/i,BMJ:/^bmj/i,'De Gruyter':/gruyter/i};
+const AGREE_DEF=['Elsevier','Springer Nature','Wiley'];
+function costFor(j,oaReq,ag,rate){
+  const a=S.apc[j.i],pub=a?.pub||'';
+  const agr=Object.keys(AGREE).find(k=>ag.includes(k)&&AGREE[k].test(pub));
+  const price=()=>{if(j.apcm!=null&&j.apcm!=='')return{eur:+j.apcm*rate,txt:nf(+j.apcm)+' $ (manual)'};
+    if(!a||a.usd==null)return null;const e=a.list?.find(p=>p.c==='EUR');if(e)return{eur:e.p,txt:nf(e.p)+' €'};
+    return{eur:a.usd*rate,txt:`${apcOf(j).txt} ≈ ${nf(a.usd*rate)} €`}};
+  if(!a||a.nf)return{eur:null,txt:'Modelo sin dato',route:'?'};
+  if(a.oa&&a.usd===0)return{eur:0,txt:'0 € · OA diamante',route:'OA'};
+  if(!a.oa){
+    if(agr)return{eur:0,txt:`0 € · acuerdo ${agr} (OA)`,route:'OA',agr};
+    if(!oaReq)return{eur:0,txt:'0 € · suscripción (sin OA)',route:'sub'};
+    const p=price();return p?{eur:p.eur,txt:p.txt+' · opción OA',route:'OA'}:{eur:null,txt:'APC opción OA sin dato',route:'OA'};}
+  const p=price();return p?{eur:p.eur,txt:p.txt+' · OA',route:'OA'}:{eur:null,txt:'APC sin dato',route:'OA'};
+}
+async function getRate(){
+  const el=$('fRate');if(el.dataset.auto)return +el.value;
+  try{const r=await fetch('https://api.frankfurter.dev/v1/latest?base=USD&symbols=EUR');const d=await r.json();if(d.rates?.EUR){el.value=d.rates.EUR.toFixed(4);el.dataset.auto=1;$('fRateD').textContent=`BCE vía Frankfurter, ${d.date}`}}catch(e){$('fRateD').textContent='No se pudo consultar el cambio: ajústalo a mano'}
+  return +el.value;
+}
+async function find(){
+  const txt=$('fAbs').value.trim();const out=$('fOut');
+  if(txt.split(/\s+/).length<15){out.innerHTML='<p class="mute">Pega un abstract de al menos unas 15 palabras.</p>';return}
+  const es=(txt.toLowerCase().match(/\b(de|la|que|el|los|las|del|en|y|con|para)\b/g)||[]).length,en=(txt.toLowerCase().match(/\b(the|of|and|in|to|with|for)\b/g)||[]).length;
+  const I=buildIndex();
+  if(I.N<200){out.innerHTML='<p class="mute">Todavía no hay suficientes artículos descargados con título. Pulsa Actualizar arriba y espera a que termine.</p>';return}
+  const rate=await getRate(),bud=$('fBud').value==='inf'?Infinity:+$('fBud').value,oaReq=$('fOA').checked;
+  const ag=[...document.querySelectorAll('#fAg input:checked')].map(i=>i.value);
+  const qv=vec(toks(txt),I.idf);
+  const by=new Map();for(const d of I.docs){const s=cosine(qv,d.v);let a=by.get(d.r.j);if(!a)by.set(d.r.j,a=[]);a.push([s,d])}
+  const qf=$('qf').value,rf=$('fRama').value;
+  const {rows}=filtered({rama:'all'});const per=new Map();
+  for(const [,r] of rows){const v=vals(r);let p=per.get(r.j);if(!p)per.set(r.j,p={ra:[],rp:[]});if(v.ra!=null)p.ra.push(v.ra);if(v.rp!=null)p.rp.push(v.rp)}
+  let res=[],drop=0;
+  for(const j of S.journals){if(qf!=='all'&&j.q!==qf)continue;if(rf!=='all'&&!j.r?.includes(rf))continue;
+    const L=by.get(j.i);if(!L||L.length<5)continue;L.sort((a,b)=>b[0]-a[0]);const k=Math.min(10,L.length);
+    const sc=L.slice(0,k).reduce((s,x)=>s+x[0],0)/k;const c=costFor(j,oaReq,ag,rate);
+    if(c.eur==null?bud!==Infinity:c.eur>bud){drop++;continue}
+    const p=per.get(j.i)||{ra:[],rp:[]};res.push({j,sc,c,sim:L.slice(0,3).map(x=>x[1]),ra:stats(p.ra.slice()),rp:stats(p.rp.slice())})}
+  if(!res.length){out.innerHTML=`<p class="mute">Ninguna revista cumple las condiciones de financiación (${drop} descartadas por coste o por falta de dato).</p>`;return}
+  const mx=Math.max(...res.map(r=>r.sc))||1;
+  res.sort((a,b)=>b.sc-a.sc);res=res.slice(0,+$('fN').value);
+  if($('fSort').value==='rp')res.sort((a,b)=>(a.rp.md??1e9)-(b.rp.md??1e9));
+  window._F=res;
+  out.innerHTML=(es>en?'<p class="warn">Parece que el abstract está en español. Los títulos de PubMed están en inglés: pega la versión en inglés para que la afinidad sea fiable.</p>':'')+
+   `<p class="legend">${res.length} revistas mostradas · ${drop} descartadas por financiación · afinidad relativa a la más afín (100) a partir de ${nf(I.N)} títulos y palabras clave</p>`+
+   res.map((r,i)=>{const pc=Math.round(100*r.sc/mx);return `<article class="fr">
+     <div class="fh"><span class="rk">${i+1}</span><a href="${esc(jUrl(r.j))}" target="_blank" rel="noopener" data-ji="${esc(r.j.i)}">${esc(r.j.n)}</a><em>${esc(r.j.q)}</em></div>
+     <div class="fm"><div><span class="lb">Afinidad</span><span class="af"><i style="width:${pc}%"></i></span><b>${pc}</b></div>
+     <div><span class="lb">Coste para ti</span><b>${esc(r.c.txt)}</b></div>
+     <div><span class="lb">Tiempo total</span><b>${r.rp.n?Math.round(r.rp.md)+' d':'–'}</b><small>${r.rp.n?`P25–P75 ${Math.round(r.rp.p25)}–${Math.round(r.rp.p75)}`:''}</small></div>
+     <div><span class="lb">Rec. → acept.</span><b>${r.ra.n?Math.round(r.ra.md)+' d':'–'}</b></div></div>
+     <ul class="sim">${r.sim.map(d=>`<li>${d.r.doi?`<a href="https://doi.org/${esc(d.r.doi)}" target="_blank" rel="noopener">${esc(d.r.t)}</a>`:esc(d.r.t)} <small>${esc(d.r.m)}</small></li>`).join('')}</ul></article>`}).join('');
+}
+$('fGo').onclick=find;
+$('fAg').innerHTML=Object.keys(AGREE).map(k=>`<label class="ck"><input type="checkbox" value="${esc(k)}"${AGREE_DEF.includes(k)?' checked':''}> ${esc(k)}</label>`).join('');
+$('fRama').insertAdjacentHTML('beforeend',Object.entries(RAMAS).map(([c,l])=>`<option value="${c}">${esc(l)}</option>`).join(''));
+$('fRate').oninput=()=>{$('fRate').dataset.auto=1;$('fRateD').textContent='valor manual'};
+
+(async()=>{await load();$('auto').checked=S.auto!==false;render();
+if(S.auto!==false&&pending().length)run();})();
+}
+</script>
+</body>
+</html>
